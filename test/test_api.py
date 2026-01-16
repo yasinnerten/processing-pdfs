@@ -51,15 +51,15 @@ def test_api_connectivity():
         )
         logger.info("✅ LlamaParse parser created")
         
-        # Find a test PDF
-        pdf_dir = Path(__file__).parent / 'pdfs'
+        # Find a test PDF (look in parent pdfs/ directory)
+        pdf_dir = Path(__file__).parent.parent / 'pdfs'
         test_pdfs = list(pdf_dir.glob('*.pdf'))
-        
+
         if not test_pdfs:
             logger.error("❌ No PDF files found in pdfs/ directory")
             logger.info("Please add a PDF file to the pdfs/ directory for testing")
             return False
-        
+
         test_pdf = test_pdfs[0]
         logger.info(f"📄 Using test PDF: {test_pdf.name}")
         

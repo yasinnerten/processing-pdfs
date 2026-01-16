@@ -15,7 +15,7 @@ async def main():
     
     # Use relative paths from script directory
     script_dir = Path(__file__).parent
-    pdf_dir = script_dir / 'pdfs'
+    pdf_dir = script_dir / 'pdfs'  # PDFs are in pdfs/ folder
     output_dir = script_dir / 'output'
     
     logger.info(f"📁 PDF directory: {pdf_dir}")

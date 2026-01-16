@@ -1,27 +1,41 @@
 # PDF Processing with LlamaParse
 
-This project uses LlamaParse to extract text, images, and tables from PDF files.
+AI-powered PDF extraction using LlamaParse to extract text, tables, and images from PDF files.
 
-## Setup
+## Architecture
 
-### Quick Setup (Recommended)
-```bash
-./setup.sh
+```
+├── pdfs/              # PDF source files
+├── test/              # Testing scripts and utilities
+├── output/            # Processing results (separate folder per PDF)
+├── venv/              # Python virtual environment (Python 3.12)
+├── .env               # API configuration
+├── requirements.txt   # Python dependencies
+├── setup.sh           # Environment setup script
+├── simple_extract.py  # Main extraction script (recommended)
+├── test_pdfs.py       # Alternative extraction script
+└── parse_pdf.py       # Advanced CLI tool
 ```
 
 ### Manual Setup
-1. **Create virtual environment with Python 3.12:**
+1. **Ensure Python 3.12:**
+   - This project requires Python 3.12 (Python 3.14+ is not compatible)
+   - Install Python 3.12 if needed: `brew install python@3.12`
+
+2. **Create virtual environment:**
    ```bash
    python3.12 -m venv venv
    source venv/bin/activate
    ```
 
-2. **Install dependencies:**
+3. **Install dependencies:**
    ```bash
+   pip install --upgrade pip
+   pip install "pydantic[v1]<2.0"  # Critical: Install first
    pip install -r requirements.txt
    ```
 
-3. **Set up your API key:**
+4. **Set up your API key:**
    - Get your key from https://cloud.llamaindex.ai/
    - Copy `.env.example` to `.env`
    - Add your API key to `.env`:
@@ -30,32 +44,38 @@ This project uses LlamaParse to extract text, images, and tables from PDF files.
      ```
 
 ### Requirements
-- **Python 3.8-3.12** (Python 3.14+ is not compatible)
-- LlamaParse API key
+- **Python 3.12 only** (Python 3.14+ is not compatible)
+- LlamaParse API key (free tier available at cloud.llamaindex.ai)
 - Internet connection
-
-2. **Set up your API key:**
-   - Get your API key from: https://cloud.llamaindex.ai/
-   - Copy `.env.example` to `.env`
-   - Add your API key to `.env`:
-     ```
-     LLAMA_CLOUD_API_KEY=llx-your-api-key-here
-     ```
+- Virtual environment (always use `source venv/bin/activate`)
 
 ## Usage
 
-### 1. Test API Connectivity
-```bash
-python test_api.py
-```
-This validates your API key and shows the response structure.
-
-### 2. Process PDFs
-#### Quick Start (Process all PDFs in pdfs/ directory)
+### Test API Connection
 ```bash
 source venv/bin/activate
-python test_pdfs.py
+python test/test_api.py
 ```
+
+### Process PDFs
+```bash
+# Process all PDFs in pdfs/ directory
+source venv/bin/activate
+python simple_extract.py
+
+# Process specific PDF
+source venv/bin/activate
+python parse_pdf.py pdfs/your_file.pdf
+```
+
+### Run All Tests
+```bash
+source venv/bin/activate
+python test/run_tests.py
+python test/run_tests.py
+```
+
+### Advanced Usage
 
 #### Process a single PDF
 ```bash
@@ -127,38 +147,57 @@ LlamaParse:
    ```
    RuntimeError: no validator found for <class 'pydantic.v1.fields.UndefinedType'>
    ```
-   **Solution**: Use Python 3.12, not 3.14+
+   **Solution**: Use Python 3.12 only - run `./setup.sh` or:
    ```bash
    python3.12 -m venv venv
+   source venv/bin/activate
+   pip install "pydantic[v1]<2.0"  # Install this FIRST
+   pip install -r requirements.txt
    ```
 
-2. **API Key Not Found**
+2. **Setup Script Fails**
+   ```
+   Python 3.12 is required but not found
+   ```
+   **Solution**: Install Python 3.12:
+   ```bash
+   brew install python@3.12
+   # or download from python.org
+   ```
+
+3. **API Key Not Found**
    ```
    ValueError: LlamaParse API key is required
    ```
-   **Solution**: Add your API key to `.env` file
+   **Solution**: Add your API key to `.env` file (get from https://cloud.llamaindex.ai/)
 
-3. **No PDF Files Found**
+4. **No PDF Files Found**
    ```
    No PDF files found!
    ```
    **Solution**: Add PDF files to the `pdfs/` directory
 
-4. **Import Errors**
+5. **Import Errors**
    ```
    ImportError: No module named 'llama_cloud_services'
    ```
-   **Solution**: Activate virtual environment and install dependencies
+   **Solution**: Ensure you're in the virtual environment:
    ```bash
    source venv/bin/activate
    pip install -r requirements.txt
    ```
 
+6. **Pydantic Compatibility**
+   ```
+   Core Pydantic V1 functionality isn't compatible with Python 3.14
+   ```
+   **Solution**: Use Python 3.12 - the setup script handles this automatically
+
 ### Debug Mode
-Enable debug logging to see detailed information:
-```python
-import logging
-logging.basicConfig(level=logging.DEBUG)
+```bash
+# Enable detailed logging
+source venv/bin/activate
+python simple_extract.py  # Logs show processing details
 ```
 
 ### Test API Response
@@ -179,18 +218,47 @@ You can provide the API key in three ways:
 
 ## Example Output
 
-The extracted markdown file will contain:
-- All text content
-- Preserved formatting (headings, lists, tables)
-- Image references
-- Table representations
+The extracted markdown file contains:
+- All text content with preserved formatting
+- Tables rendered as markdown tables
+- Proper document structure
 
-The JSON file will include:
+The JSON file includes:
 - Complete document structure
-- Page-by-page breakdown
-- Image metadata
-- Table data
-- Parsing statistics
+- Text content
+- Processing metadata
+- Success/failure status
 
-Images are saved as individual files in their original format.
-Tables are saved as CSV files for easy import into Excel or analysis tools.
+## Generated Files Structure
+
+```
+output/
+├── [filename]_parsed.json    # ✅ JSON data with document structure
+├── [filename]_parsed.md      # ✅ Markdown text with tables
+├── [filename]_images/        # Extracted images (if any)
+├── test_result.json          # API response structure (from test_api.py)
+├── sample_text.txt           # Text sample (from test_api.py)
+└── [filename]_info.txt       # Basic PDF metadata (from simple tests)
+```
+
+## Scripts Available
+
+| Script | Purpose | Reliability | Features |
+|--------|---------|-------------|----------|
+| `simple_extract.py` | **RECOMMENDED** - Direct PDF processing | ✅ High | Text, tables, images |
+| `test_pdfs.py` | Full-featured extraction | ⚠️ May have import issues | Advanced features |
+| `test_api.py` | API connectivity test | ✅ High | Response validation |
+
+## Troubleshooting
+
+### Import Errors with `test_pdfs.py`
+If you get `AttributeError: type object 'Dispatcher' has no attribute 'model_rebuild'`:
+- **Solution**: Use `python simple_extract.py` instead - it avoids the problematic imports
+- This is a known compatibility issue with LlamaIndex instrumentation and Pydantic versions
+output/
+├── 2024-050525-174228_parsed.json  # Full parsed data (JSON)
+├── 2024-050525-174228_parsed.md    # Markdown text with tables
+├── test_result.json                # API test response structure
+├── sample_text.txt                 # Text sample from API test
+└── 2024-050525-174228_info.txt     # Basic PDF info (from simple test)
+```

@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+"""
+PDF extraction using LlamaParse with Pydantic v1 compatibility
+"""
+import sys
+
+# Ensure Pydantic v1 compatibility before any imports
+try:
+    import pydantic
+    if hasattr(pydantic, 'VERSION') and pydantic.VERSION.startswith('2'):
+        import pydantic.v1 as pydantic
+        sys.modules['pydantic'] = pydantic
+except (ImportError, AttributeError):
+    pass
+
 import asyncio
 from pathlib import Path
 from typing import Dict, List, Any, Optional
@@ -32,7 +46,9 @@ class LlamaParseExtractor:
         if not self.api_key:
             import os
             env_key = os.getenv('LLAMA_CLOUD_API_KEY')
-            if not env_key or env_key == 'your_api_key_here':
+            if env_key and env_key != 'your_api_key_here':
+                self.api_key = env_key
+            else:
                 logger.error("❌ No valid LlamaParse API key found!")
                 logger.error("Please set LLAMA_CLOUD_API_KEY in your .env file")
                 raise ValueError("LlamaParse API key is required")
@@ -83,14 +99,19 @@ class LlamaParseExtractor:
                 'metadata': {}
             }
             
-            # Extract text/markdown (primary content)
-            if hasattr(result, 'text') and result.text:
-                parsed_data['markdown'] = result.text
-                parsed_data['text'] = result.text
-                logger.info(f"✅ Extracted {len(result.text)} characters of text")
-            else:
-                logger.warning("⚠️ No text content found in result")
-            
+            # Extract text/markdown using JobResult methods
+            try:
+                # Try to get markdown content
+                markdown_content = result.get_markdown()
+                if markdown_content:
+                    parsed_data['markdown'] = markdown_content
+                    parsed_data['text'] = markdown_content  # Also store as text
+                    logger.info(f"✅ Extracted {len(markdown_content)} characters of markdown text")
+                else:
+                    logger.warning("⚠️ No markdown content found")
+            except Exception as e:
+                logger.warning(f"⚠️ Could not extract markdown: {e}")
+
             # Try to extract page-by-page data if available
             if hasattr(result, 'pages') and result.pages:
                 logger.info(f"📄 Found {len(result.pages)} pages in result")
@@ -101,20 +122,35 @@ class LlamaParseExtractor:
                         'images': [],
                         'tables': []
                     }
-                    
-                    # Handle different page formats
-                    if isinstance(page, dict):
-                        page_data['text'] = page.get('text', '')
-                        page_data['images'] = page.get('images', [])
-                        page_data['tables'] = page.get('tables', [])
-                    elif hasattr(page, 'text'):
-                        page_data['text'] = page.text
-                    else:
-                        logger.debug(f"Page {i+1} format: {type(page)}")
-                    
+
+                    # Handle different page formats - LlamaParse returns page objects
+                    try:
+                        if hasattr(page, 'text') and page.text:
+                            page_data['text'] = page.text
+                        elif hasattr(page, 'content') and page.content:
+                            page_data['text'] = page.content
+                        elif isinstance(page, dict):
+                            page_data['text'] = page.get('text', page.get('content', ''))
+                            page_data['images'] = page.get('images', [])
+                            page_data['tables'] = page.get('tables', [])
+                        else:
+                            logger.debug(f"Page {i+1} format: {type(page)} - available attrs: {dir(page)}")
+                    except Exception as e:
+                        logger.debug(f"Could not extract page {i+1} content: {e}")
+
                     parsed_data['pages'].append(page_data)
+
+                # Check if any pages have images or tables
+                total_images = sum(len(page.get('images', [])) for page in parsed_data['pages'])
+                total_tables = sum(len(page.get('tables', [])) for page in parsed_data['pages'])
+
+                if total_images > 0:
+                    logger.info(f"🖼️ Found {total_images} images across pages")
+                if total_tables > 0:
+                    logger.info(f"📊 Found {total_tables} tables across pages")
+
             else:
-                logger.info("ℹ️ No page-by-page data available")
+                logger.info("ℹ️ No page-by-page data available - content available via get_markdown()")
             
             # Extract metadata if available
             for attr in ['metadata', 'info', 'document_info']:
@@ -233,6 +269,15 @@ class LlamaParseExtractor:
                 logger.info(f"✅ Saved Markdown: {md_file}")
             except Exception as e:
                 logger.error(f"❌ Failed to save Markdown: {e}")
+        elif parsed_data.get('text'):
+            # Fallback to text if no markdown
+            md_file = output_dir / f"{file_name}_parsed.md"
+            try:
+                with open(md_file, 'w', encoding='utf-8') as f:
+                    f.write(parsed_data['text'])
+                logger.info(f"✅ Saved Text as Markdown: {md_file}")
+            except Exception as e:
+                logger.error(f"❌ Failed to save Text as Markdown: {e}")
         
         # Extract and save images separately if available
         if parsed_data.get('pages'):
